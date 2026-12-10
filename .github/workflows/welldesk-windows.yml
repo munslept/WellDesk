@@ -98,6 +98,12 @@ jobs:
       uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
       with:
         version: ${{ env.LLVM_VERSION }}
+    - name: Install unzip for Flutter setup
+      shell: pwsh
+      run: |
+        choco install unzip --yes --no-progress --limit-output
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Get-Command unzip -ErrorAction Stop
     - name: Install flutter
       id: flutter
       uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
