@@ -79,7 +79,7 @@ lazy_static::lazy_static! {
             ("relay-server", "185.180.230.199"),
             ("key", "pWIbMotRpI72Q6XKqhbsdU3NbQ0EXeXGitIsS2d1kjE="),
             ("verification-method", "use-permanent-password"),
-            ("approve-mode", "password"),
+            ("approve-mode", "password-click"),
         ]
         .iter()
         .map(|&(key, value)| (key.to_owned(), value.to_owned()))

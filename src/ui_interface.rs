@@ -1362,7 +1362,12 @@ async fn check_connect_status_(reconnect: bool, rx: mpsc::UnboundedReceiver<ipc:
                     res = c.next() => {
                         match res {
                             Err(err) => {
-                                log::error!("ipc connection closed: {}", err);
+                                hbb_common::throttled_log!(
+                                    time::Duration::from_secs(30),
+                                    warn,
+                                    "ipc connection closed: {}",
+                                    err
+                                );
                                 if is_cm {
                                     crate::ui_cm_interface::quit_cm();
                                 }
@@ -1452,7 +1457,10 @@ async fn check_connect_status_(reconnect: bool, rx: mpsc::UnboundedReceiver<ipc:
             break;
         }
         *UI_STATUS.lock().unwrap() = UiStatus {
-            status_num: -1,
+            // A closed local IPC channel does not prove that the rendezvous
+            // server is offline. A portable GUI can be running beside an
+            // installed service from another executable path.
+            status_num: -2,
             #[cfg(not(feature = "flutter"))]
             key_confirmed,
             #[cfg(not(any(target_os = "android", target_os = "ios")))]

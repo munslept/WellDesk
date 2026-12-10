@@ -118,7 +118,8 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(4),
                 color: _svcStopped.value ||
-                        stateGlobal.svcStatus.value == SvcStatus.connecting
+                        stateGlobal.svcStatus.value == SvcStatus.connecting ||
+                        stateGlobal.svcStatus.value == SvcStatus.unavailable
                     ? kColorWarn
                     : (stateGlobal.svcStatus.value == SvcStatus.ready
                         ? Color.fromARGB(255, 50, 190, 166)
@@ -158,11 +159,13 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
     return Text(
       _svcStopped.value
           ? translate("Service is not running")
-          : stateGlobal.svcStatus.value == SvcStatus.connecting
-              ? translate("connecting_status")
-              : stateGlobal.svcStatus.value == SvcStatus.notReady
-                  ? translate("not_ready_status")
-                  : translate('Ready'),
+          : stateGlobal.svcStatus.value == SvcStatus.unavailable
+              ? 'Статус службы недоступен. Установите обновление WellDesk.'
+              : stateGlobal.svcStatus.value == SvcStatus.connecting
+                  ? translate("connecting_status")
+                  : stateGlobal.svcStatus.value == SvcStatus.notReady
+                      ? translate("not_ready_status")
+                      : translate('Ready'),
       style: TextStyle(fontSize: em),
     );
   }
@@ -175,6 +178,8 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
       stateGlobal.svcStatus.value = SvcStatus.connecting;
     } else if (statusNum == -1) {
       stateGlobal.svcStatus.value = SvcStatus.notReady;
+    } else if (statusNum == -2) {
+      stateGlobal.svcStatus.value = SvcStatus.unavailable;
     } else if (statusNum == 1) {
       stateGlobal.svcStatus.value = SvcStatus.ready;
     } else {

@@ -76,6 +76,10 @@ jobs:
         $allowed = @(
           '.github/workflows/welldesk-windows.yml',
           'flutter/lib/common/widgets/address_book.dart',
+          'flutter/lib/desktop/pages/connection_page.dart',
+          'flutter/lib/models/state_model.dart',
+          'libs/hbb_common/src/config.rs',
+          'src/ui_interface.rs',
           'tools/sign-welldesk.ps1'
         )
         $changed = git diff --name-only d5b8c223391812d310a5abfc8160ed4fb64477e1 HEAD
