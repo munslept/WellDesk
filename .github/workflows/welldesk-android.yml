@@ -7,6 +7,7 @@ name: Build WellDesk Android ARM64
     paths:
       - .github/workflows/welldesk-android.yml
       - flutter/android/**
+      - flutter/ndk_arm64.sh
       - flutter/lib/mobile/**
       - flutter/lib/common/widgets/peer_tab_page.dart
       - flutter/lib/desktop/widgets/welldesk_book.dart
