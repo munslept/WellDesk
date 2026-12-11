@@ -55,10 +55,10 @@ class _PeerTabPageState extends State<PeerTabPage>
       menuPadding: _menuPadding(),
     )),
     _TabEntry(
-        isDesktop
+        isDesktop || isMobile
             ? const WellDeskBook()
             : AddressBook(menuPadding: _menuPadding()),
-        isDesktop
+        isDesktop || isMobile
             ? null
             : ({dynamic hint}) => gFFI.abModel.pullAb(
                 force: hint == null ? ForcePullAb.listAndCurrent : null,

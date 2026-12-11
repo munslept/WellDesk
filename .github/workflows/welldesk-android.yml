@@ -1,0 +1,137 @@
+name: Build WellDesk Android ARM64
+
+'on':
+  workflow_dispatch:
+  push:
+    branches: [codex-welldesk-tree-build-20261113]
+    paths:
+      - .github/workflows/welldesk-android.yml
+      - flutter/android/**
+      - flutter/lib/mobile/**
+      - flutter/lib/common/widgets/peer_tab_page.dart
+      - flutter/lib/desktop/widgets/welldesk_book.dart
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+  VCPKG_BINARY_SOURCES: clear;x-gha,readwrite
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout WellDesk
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          submodules: recursive
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake curl g++ gcc git libclang-dev llvm-dev nasm ninja-build openjdk-17-jdk-headless pkg-config unzip
+
+      - name: Export cache credentials
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: 3.24.5
+
+      - name: Patch Flutter and install packages
+        run: |
+          flutter_root="$(dirname "$(dirname "$(which flutter)")")"
+          git -C "$flutter_root" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          cd flutter
+          flutter pub get --enforce-lockfile
+
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779
+        id: ndk
+        with:
+          ndk-version: r28c
+          add-to-path: true
+
+      - name: Install vcpkg
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgDirectory: /opt/artifacts/vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+
+      - name: Build native dependencies
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: ./flutter/build_android_deps.sh arm64-v8a
+
+      - name: Restore Flutter bridge
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: bridge-artifact
+          path: ./
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 43917853044
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: '1.75'
+          targets: aarch64-linux-android
+
+      - name: Build ARM64 native library
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          ANDROID_NDK_ROOT: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          cargo install cargo-ndk --version 3.1.2 --locked
+          ./flutter/ndk_arm64.sh
+          mkdir -p flutter/android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/liblibrustdesk.so flutter/android/app/src/main/jniLibs/arm64-v8a/librustdesk.so
+          cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" flutter/android/app/src/main/jniLibs/arm64-v8a/
+
+      - name: Restore release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.WELLDESK_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.WELLDESK_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/welldesk-release.jks"
+          chmod 600 "$RUNNER_TEMP/welldesk-release.jks"
+          {
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/welldesk-release.jks"
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=welldesk\n'
+            printf 'keyPassword=%s\n' "$KEYSTORE_PASSWORD"
+          } > flutter/android/key.properties
+          chmod 600 flutter/android/key.properties
+
+      - name: Build signed APK
+        env:
+          JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+        run: |
+          export PATH="$JAVA_HOME/bin:$PATH"
+          cd flutter
+          flutter build apk --release --target-platform android-arm64 --split-per-abi --build-name 1.5.0 --build-number 69
+
+      - name: Verify APK
+        run: |
+          apk=flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -E '^package:|^native-code:|^sdkVersion:|^targetSdkVersion:'
+          "$tools/zipalign" -c -P 16 4 "$apk"
+
+      - name: Publish APK artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: WellDesk-Android-arm64-v8a
+          path: flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
