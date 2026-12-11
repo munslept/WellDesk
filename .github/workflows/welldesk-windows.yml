@@ -82,6 +82,7 @@ jobs:
           'flutter/lib/mobile/pages/connection_page.dart',
           'flutter/lib/mobile/pages/settings_page.dart',
           'flutter/lib/models/state_model.dart',
+          'flutter/ndk_arm64.sh',
           'libs/hbb_common/src/config.rs',
           'src/ui_interface.rs',
           'tools/sign-welldesk.ps1'
