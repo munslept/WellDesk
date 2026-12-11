@@ -2,6 +2,6 @@
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">
-        <domain>185.180.230.199</domain>
+        <domain includeSubdomains="false">185.180.230.199</domain>
     </domain-config>
 </network-security-config>
