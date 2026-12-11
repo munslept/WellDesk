@@ -52,7 +52,7 @@ jobs:
           flutter_root="$(dirname "$(dirname "$(which flutter)")")"
           git -C "$flutter_root" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
           cd flutter
-          flutter pub get --enforce-lockfile
+          flutter pub get
 
       - name: Install Android NDK
         uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779
